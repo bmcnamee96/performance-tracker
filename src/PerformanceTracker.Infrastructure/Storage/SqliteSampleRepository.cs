@@ -1,6 +1,8 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using PerformanceTracker.Core.Interfaces;
 using PerformanceTracker.Core.Models;
+using PerformanceTracker.Core.Services;
 
 namespace PerformanceTracker.Infrastructure.Storage;
 
@@ -311,8 +313,88 @@ public sealed partial class SqliteSampleRepository : ISampleRepository
     {
         await using SqliteConnection connection = CreateConnection();
         await connection.OpenAsync(cancellationToken);
+        return await InsertPerformanceEventAsync(connection, null, performanceEvent, cancellationToken);
+    }
 
+    public async Task<SavedPerformanceEvent> SaveOrExtendPerformanceEventAsync(
+        PerformanceEvent performanceEvent,
+        TimeSpan window,
+        CancellationToken cancellationToken)
+    {
+        await using SqliteConnection connection = CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        // BEGIN IMMEDIATE takes the write lock up front, so two writers can't both miss the row and insert it twice.
+        await using SqliteTransaction transaction = connection.BeginTransaction(deferred: false);
+
+        SavedPerformanceEvent saved;
+        if (await FindDuplicatePerformanceEventAsync(connection, transaction, performanceEvent, window, cancellationToken) is { } existing)
+        {
+            PerformanceEvent merged = EventMerging.Combine(existing.Event, performanceEvent);
+            await UpdatePerformanceEventAsync(connection, transaction, existing.Id, merged, cancellationToken);
+            saved = new SavedPerformanceEvent(existing.Id, merged, IsNew: false);
+        }
+        else
+        {
+            long id = await InsertPerformanceEventAsync(connection, transaction, performanceEvent, cancellationToken);
+            saved = new SavedPerformanceEvent(id, performanceEvent, IsNew: true);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return saved;
+    }
+
+    private static async Task<SavedPerformanceEvent?> FindDuplicatePerformanceEventAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        PerformanceEvent performanceEvent,
+        TimeSpan window,
+        CancellationToken cancellationToken)
+    {
         SqliteCommand command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText =
+            """
+            SELECT id, started_at_utc, ended_at_utc, severity, summary, likely_cause, foreground_app
+            FROM performance_events
+            WHERE summary = $summary AND ended_at_utc >= $since AND started_at_utc <= $until
+            ORDER BY ended_at_utc DESC, id DESC
+            LIMIT 1;
+            """;
+        command.Parameters.AddWithValue("$summary", performanceEvent.Summary);
+        command.Parameters.AddWithValue("$since", (performanceEvent.EndedAtUtc - window).UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$until", (performanceEvent.EndedAtUtc + window).UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+
+        await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+        {
+            return null;
+        }
+
+        return new SavedPerformanceEvent(
+            reader.GetInt64(0),
+            new PerformanceEvent
+            {
+                StartedAtUtc = ParseUtc(reader.GetString(1)),
+                EndedAtUtc = ParseUtc(reader.GetString(2)),
+                Severity = (EventSeverity)reader.GetInt32(3),
+                Summary = reader.GetString(4),
+                LikelyCause = reader.GetString(5),
+                ForegroundApp = reader.IsDBNull(6) ? null : reader.GetString(6),
+                // Extending never rewrites the trigger columns. The newest reading this writer has stands in for the
+                // row's latest one in the export.
+                TriggerSample = performanceEvent.TriggerSample
+            },
+            IsNew: false);
+    }
+
+    private static async Task<long> InsertPerformanceEventAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        PerformanceEvent performanceEvent,
+        CancellationToken cancellationToken)
+    {
+        SqliteCommand command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText =
             """
             INSERT INTO performance_events (
@@ -421,7 +503,18 @@ public sealed partial class SqliteSampleRepository : ISampleRepository
     {
         await using SqliteConnection connection = CreateConnection();
         await connection.OpenAsync(cancellationToken);
+        await UpdatePerformanceEventAsync(connection, null, id, performanceEvent, cancellationToken);
+    }
+
+    private static async Task UpdatePerformanceEventAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        long id,
+        PerformanceEvent performanceEvent,
+        CancellationToken cancellationToken)
+    {
         SqliteCommand command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText =
             """
             UPDATE performance_events SET

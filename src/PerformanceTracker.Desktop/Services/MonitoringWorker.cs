@@ -4,8 +4,8 @@ using Microsoft.Extensions.Options;
 using PerformanceTracker.Core.Configuration;
 using PerformanceTracker.Core.Interfaces;
 using PerformanceTracker.Core.Models;
-using PerformanceTracker.Core.Services;
 using PerformanceTracker.Infrastructure.Logging;
+using PerformanceTracker.Infrastructure.Services;
 
 namespace PerformanceTracker.Desktop.Services;
 
@@ -22,9 +22,7 @@ public sealed partial class MonitoringWorker : BackgroundService
     private readonly Queue<MetricSample> _recentSamples = new();
     private readonly AgentLogWriter _agentLog;
     private readonly MinuteRollup? _minuteRollup;
-    private PerformanceEvent? _episode;
-    private DateTimeOffset _lastDetectionUtc;
-    private long _episodeId;
+    private readonly SlowdownEpisodeRecorder _episodes;
 
     public MonitoringWorker(
         IMetricCollector metricCollector,
@@ -47,6 +45,27 @@ public sealed partial class MonitoringWorker : BackgroundService
         _logger = logger;
         _agentLog = agentLog;
         _minuteRollup = agentLog.IncludeMinuteRollups ? new MinuteRollup() : null;
+        _episodes = new SlowdownEpisodeRecorder(
+            sampleRepository,
+            agentLog,
+            TimeSpan.FromSeconds(Math.Max(0, _collectorSettings.EventCooldownSeconds)));
+    }
+
+    /// <summary>
+    /// Closes the open slowdown before the export drains. The log lifetime service is registered first, so it stops
+    /// after this one. ExecuteAsync normally closes the episode itself; this also covers a reading that was still
+    /// stuck when the shutdown budget ran out.
+    /// </summary>
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken);
+        await _episodes.StopAsync(cancellationToken);
+    }
+
+    public override void Dispose()
+    {
+        _episodes.Dispose();
+        base.Dispose();
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -66,8 +85,8 @@ public sealed partial class MonitoringWorker : BackgroundService
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
                     // One bad reading (database busy, a counter failing) must never stop monitoring for good.
-                    CloseExpiredEpisode(DateTimeOffset.UtcNow);
                     LogCaptureFailed(_logger, exception);
+                    await _episodes.CloseIfExpiredAsync(DateTimeOffset.UtcNow, stoppingToken);
                 }
 
                 await timer.WaitForNextTickAsync(stoppingToken);
@@ -84,7 +103,7 @@ public sealed partial class MonitoringWorker : BackgroundService
                 _agentLog.Write(partialMinute);
             }
 
-            CloseEpisode();
+            await _episodes.StopAsync(CancellationToken.None);
         }
     }
 
@@ -102,11 +121,7 @@ public sealed partial class MonitoringWorker : BackgroundService
 
         IReadOnlyList<PerformanceEvent> detectedEvents = _eventDetector.Evaluate(_recentSamples.ToArray(), foregroundApp);
         PerformanceEvent? latestDetectedEvent = detectedEvents.Count > 0 ? detectedEvents[^1] : null;
-        CloseExpiredEpisode(sample.TimestampUtc);
-        if (latestDetectedEvent is not null)
-        {
-            _lastDetectionUtc = sample.TimestampUtc;
-        }
+        await _episodes.CloseIfExpiredAsync(sample.TimestampUtc, cancellationToken);
 
         string? contributor = null;
         try
@@ -131,7 +146,8 @@ public sealed partial class MonitoringWorker : BackgroundService
             await _sampleRepository.SaveMetricSampleAsync(sample, cancellationToken);
             if (latestDetectedEvent is not null)
             {
-                await SaveEpisodeAsync(latestDetectedEvent, cancellationToken);
+                // One saved row per slowdown, extended in place while it continues.
+                await _episodes.RecordAsync(latestDetectedEvent, cancellationToken);
             }
         }
         catch (Microsoft.Data.Sqlite.SqliteException exception)
@@ -140,44 +156,6 @@ public sealed partial class MonitoringWorker : BackgroundService
         }
 
         LogCapturedTelemetrySample(_logger, sample.TimestampUtc);
-    }
-
-    private async Task SaveEpisodeAsync(PerformanceEvent detected, CancellationToken cancellationToken)
-    {
-        // One saved row per slowdown, extended in place while it continues.
-        if (_episode is not null && EventMerging.TryMerge(_episode, detected) is { } merged)
-        {
-            await _sampleRepository.UpdatePerformanceEventAsync(_episodeId, merged, cancellationToken);
-            _episode = merged;
-        }
-        else
-        {
-            CloseEpisode();
-            _episodeId = await _sampleRepository.SavePerformanceEventAsync(detected, cancellationToken);
-            _episode = detected;
-            if (_agentLog.Enabled)
-            {
-                _agentLog.Write(SlowdownLogRecord.FromEpisode("start", _episodeId, detected));
-            }
-        }
-    }
-
-    private void CloseExpiredEpisode(DateTimeOffset timestamp)
-    {
-        if (_episode is not null && timestamp - _lastDetectionUtc > TimeSpan.FromSeconds(Math.Max(0, _collectorSettings.EventCooldownSeconds)))
-        {
-            CloseEpisode();
-        }
-    }
-
-    private void CloseEpisode()
-    {
-        if (_episode is not null && _agentLog.Enabled)
-        {
-            _agentLog.Write(SlowdownLogRecord.FromEpisode("end", _episodeId, _episode));
-        }
-
-        _episode = null;
     }
 
     private void TrimWindow(DateTimeOffset latestTimestamp)

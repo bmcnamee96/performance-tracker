@@ -35,6 +35,7 @@ Create `src/PerformanceTracker.Desktop/appsettings.Development.json` only on you
 - `AgentLog.IncludeMinuteRollups` defaults to `true`. Set it to `false` to keep exporting sessions, episodes, and app messages without the minute readings.
 - `AgentLog.RetentionDays` defaults to `30`. The app removes daily files whose local dates are older than that window on startup and during daily cleanup.
 - `PERFORMANCE_TRACKER_DATABASE` can override the SQLite file path. The export goes into the `logs` folder alongside that file, and its generated `README.md` describes the schema and retention windows.
+- Only one copy of the app runs per database and signed-in user. Launching another copy (the installed app or a dev build) brings the running copy's window forward and exits; a `--minimized` launch exits quietly. To run a dev build next to the installed app, point `PERFORMANCE_TRACKER_DATABASE` at a different file.
 - Restart the app after changing these settings.
 
 ### T3 Code analysis

@@ -17,11 +17,23 @@ public partial class App : System.Windows.Application
 {
     private IHost? _host;
     private TrayIconService? _trayIconService;
+    private SingleInstanceGuard? _instanceGuard;
+    private bool _exiting;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         bool startMinimized = e.Args.Any(arg => string.Equals(arg, "--minimized", StringComparison.OrdinalIgnoreCase));
+        string databasePath = GetDatabasePath();
+
+        // Claim the database before anything starts collecting. A second launch (another build included) hands off to
+        // the running copy: a normal launch asks it to show its window, a --minimized launch at sign-in just exits.
+        _instanceGuard = SingleInstanceGuard.TryAcquire(databasePath, showExisting: !startMinimized);
+        if (_instanceGuard is null)
+        {
+            Shutdown();
+            return;
+        }
 
         _host = Host.CreateDefaultBuilder()
             .ConfigureAppConfiguration((_, configuration) =>
@@ -51,15 +63,7 @@ public partial class App : System.Windows.Application
 
                 services.AddSingleton<IMetricCollector, WindowsPerformanceCollector>();
                 services.AddSingleton<IForegroundAppTracker, ForegroundWindowTracker>();
-                services.AddSingleton<SqliteSampleRepository>(_ =>
-                {
-                    string dataDirectory = System.IO.Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "PerformanceTracker");
-
-                    return new SqliteSampleRepository(Environment.GetEnvironmentVariable("PERFORMANCE_TRACKER_DATABASE") ??
-                        System.IO.Path.Combine(dataDirectory, "performance-tracker.db"));
-                });
+                services.AddSingleton(_ => new SqliteSampleRepository(databasePath));
 
                 services.AddSingleton(provider => new AgentLogWriter(
                     provider.GetRequiredService<SqliteSampleRepository>().DatabasePath,
@@ -112,6 +116,7 @@ public partial class App : System.Windows.Application
             alerts.Pause,
             () =>
             {
+                _exiting = true;
                 mainWindow.PrepareForExit();
                 Shutdown();
             });
@@ -122,11 +127,21 @@ public partial class App : System.Windows.Application
             mainWindow.Show();
         }
 
+        _instanceGuard.ListenForShowRequests(() => mainWindow.Dispatcher.InvokeAsync(() =>
+        {
+            // The window is closed once exit has started and can't be shown again.
+            if (!_exiting)
+            {
+                mainWindow.ShowFromTray();
+            }
+        }));
+
         await _host.Services.GetRequiredService<AppsView>().OfferResumeAsync(mainWindow);
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _exiting = true;
         _trayIconService?.Dispose();
 
         try
@@ -141,7 +156,16 @@ public partial class App : System.Windows.Application
         finally
         {
             _host?.Dispose();
+            // Release last, so a new copy can't start until this one has finished writing.
+            _instanceGuard?.Dispose();
             base.OnExit(e);
         }
     }
+
+    private static string GetDatabasePath() =>
+        Environment.GetEnvironmentVariable("PERFORMANCE_TRACKER_DATABASE") ??
+        System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "PerformanceTracker",
+            "performance-tracker.db");
 }

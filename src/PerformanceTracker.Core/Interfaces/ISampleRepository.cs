@@ -13,5 +13,15 @@ public interface ISampleRepository
 
     /// <summary>Updates a saved slowdown as it continues (end time, severity, title, cause).</summary>
     Task UpdatePerformanceEventAsync(long id, PerformanceEvent performanceEvent, CancellationToken cancellationToken);
-}
 
+    /// <summary>
+    /// Saves a new slowdown unless a saved one with the same summary overlaps it and was last extended within
+    /// <paramref name="window"/> of its latest reading. That row is extended instead, so two writers can't save the
+    /// same slowdown twice. The default implementation always inserts.
+    /// </summary>
+    async Task<SavedPerformanceEvent> SaveOrExtendPerformanceEventAsync(
+        PerformanceEvent performanceEvent,
+        TimeSpan window,
+        CancellationToken cancellationToken) =>
+        new(await SavePerformanceEventAsync(performanceEvent, cancellationToken).ConfigureAwait(false), performanceEvent, IsNew: true);
+}

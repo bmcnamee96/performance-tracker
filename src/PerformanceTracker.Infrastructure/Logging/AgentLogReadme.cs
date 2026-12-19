@@ -17,7 +17,9 @@ internal static class AgentLogReadme
 
         ## `session`
 
-        `event` is `start` or `stop`. Start records also have these fields:
+        `event` is `start` or `stop`. Only one tracker runs per database at a time, so sessions don't overlap.
+        A `stop` is written on every orderly exit, after the end record of any slowdown still open. A `start`
+        without a `stop` means the app exited abruptly (crash, forced kill, or power loss). Start records also have:
 
         - `appVersion` and `osVersion` are version strings.
         - `logicalCpuCount` is the number of logical CPUs available to the app. `totalRamMb` is physical RAM in MiB.
@@ -55,11 +57,18 @@ internal static class AgentLogReadme
 
         ## `slowdown`
 
-        `phase` is `start` when an episode is first saved or `end` when it closes. Match phases by `eventId`, the
-        SQLite `performance_events.id`. `severity` is `Info`, `Warning`, or `Critical`. `summary` and `likelyCause`
-        describe the detection and its suspected cause. `foregroundApp` is the foreground process name when known.
+        `phase` is `start` when an episode is first saved or `end` when it closes, either after `eventCooldownSeconds`
+        without a detection or when the app exits. Match phases by `eventId`, the SQLite `performance_events.id`.
+        `severity` is `Info`, `Warning`, or `Critical`. `summary` and `likelyCause` describe the detection and its
+        suspected cause. `foregroundApp` is the foreground process name when known.
         `startedAtUtc` and `endedAtUtc` are the episode bounds in UTC. `durationSeconds` is the difference in seconds.
         The episode can still grow after a start record. The end reflects the final saved bounds and severity.
+        A detection of the same kind as the open episode extends it, and a detection matching an episode saved within
+        the last few seconds extends that row instead of saving a duplicate, so each slowdown has one start and one end.
+        A start without an end means the app exited abruptly; the SQLite row keeps the last saved bounds. If an
+        `eventId` ever has more than one end (an episode resumed by a restart within seconds), the last one is final.
+        Older data can hold duplicate rows with the same summary a second or two apart, saved by copies of the app
+        that ran at the same time; treat them as one slowdown.
 
         `triggerSample` contains the system reading from the first saved detection at start and the last saved
         detection at end. The SQLite trigger columns describe the initial detection.

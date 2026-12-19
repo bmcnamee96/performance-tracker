@@ -14,6 +14,8 @@ internal sealed class AgentLogLifetime(
     IOptions<RetentionSettings> retention,
     IOptions<AgentLogSettings> agentLog) : IHostedService
 {
+    private static readonly TimeSpan FinalDrainWait = TimeSpan.FromSeconds(1);
+
     public Task StartAsync(CancellationToken cancellationToken)
     {
         if (writer.Enabled)
@@ -36,13 +38,20 @@ internal sealed class AgentLogLifetime(
         return Task.CompletedTask;
     }
 
-    public Task StopAsync(CancellationToken cancellationToken)
+    public async Task StopAsync(CancellationToken cancellationToken)
     {
-        if (!cancellationToken.IsCancellationRequested)
+        // Monitoring stops first (it is registered after this service), so any slowdown end record is already
+        // queued. Write the stop marker even when the shutdown budget is spent; queuing it never blocks.
+        writer.Write(new SessionLogRecord("stop"));
+        Task drained = writer.CompleteAsync(CancellationToken.None);
+        try
         {
-            writer.Write(new SessionLogRecord("stop"));
+            await drained.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
-
-        return writer.CompleteAsync(cancellationToken);
+        catch (OperationCanceledException)
+        {
+            // Out of budget: give the queued end and stop records a last moment to reach disk.
+            await Task.WhenAny(drained, Task.Delay(FinalDrainWait, CancellationToken.None)).ConfigureAwait(false);
+        }
     }
 }
