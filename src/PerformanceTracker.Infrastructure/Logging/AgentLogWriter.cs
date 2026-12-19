@@ -129,8 +129,7 @@ public sealed class AgentLogWriter : IDisposable
         Directory.CreateDirectory(DirectoryPath);
         foreach (var day in batch.GroupBy(record => GetLocalDay(record.Ts)))
         {
-            string date = day.Key.ToString(FileDateFormat, CultureInfo.InvariantCulture);
-            string path = Path.Combine(DirectoryPath, $"perf-{date}.jsonl");
+            string path = Path.Combine(DirectoryPath, GetFileName(day.Key));
             using FileStream stream = new(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
             using StreamWriter writer = new(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { NewLine = "\n" };
             foreach (AgentLogRecord record in day)
@@ -150,6 +149,9 @@ public sealed class AgentLogWriter : IDisposable
             }
         }
     }
+
+    internal static string GetFileName(DateOnly day) =>
+        $"perf-{day.ToString(FileDateFormat, CultureInfo.InvariantCulture)}.jsonl";
 
     private DateOnly GetLocalDay(DateTime utc) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, _clock.LocalTimeZone));
 

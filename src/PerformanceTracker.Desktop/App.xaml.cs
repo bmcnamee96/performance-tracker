@@ -66,6 +66,11 @@ public partial class App : System.Windows.Application
                     provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<AgentLogSettings>>().Value,
                     provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<RetentionSettings>>().Value));
                 services.AddSingleton<ILoggerProvider, AgentLoggerProvider>();
+                services.AddSingleton<IT3ProcessRunner, T3ProcessRunner>();
+                services.AddSingleton(provider => new T3AgentLauncher(
+                    provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<AgentLogSettings>>().Value,
+                    provider.GetRequiredService<IT3ProcessRunner>()));
+                services.AddSingleton<AgentAnalysisDialogService>();
 
                 services.AddSingleton<ISampleRepository>(provider => provider.GetRequiredService<SqliteSampleRepository>());
                 services.AddSingleton<IProcessInventory, WindowsProcessInventory>();

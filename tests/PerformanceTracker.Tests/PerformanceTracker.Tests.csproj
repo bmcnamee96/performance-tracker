@@ -23,5 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\PerformanceTracker.Core\PerformanceTracker.Core.csproj" />
     <ProjectReference Include="..\..\src\PerformanceTracker.Infrastructure\PerformanceTracker.Infrastructure.csproj" />
+    <None Include="..\..\src\PerformanceTracker.Desktop\appsettings.json"
+          Link="tracker-appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

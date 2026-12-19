@@ -155,6 +155,70 @@
       <Setter Property="Padding" Value="4,2" />
     </Style>
 
+    <Style x:Key="DarkComboBox" TargetType="ComboBox">
+      <Setter Property="Background" Value="{StaticResource ThemeRaisedBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource ThemeTextBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource ThemeBorderBrush}" />
+      <Setter Property="ItemContainerStyle">
+        <Setter.Value>
+          <Style TargetType="ComboBoxItem">
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="Foreground" Value="{StaticResource ThemeTextBrush}" />
+            <Setter Property="Template">
+              <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                  <Border x:Name="Item" Padding="{TemplateBinding Padding}" Background="Transparent">
+                    <ContentPresenter />
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsHighlighted" Value="True">
+                      <Setter TargetName="Item" Property="Background" Value="{StaticResource ThemeHoverBrush}" />
+                    </Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Setter.Value>
+            </Setter>
+          </Style>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton Focusable="False" ClickMode="Press"
+                            IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="ToggleChrome" MinHeight="30" CornerRadius="5" BorderThickness="1"
+                            Background="{StaticResource ThemeRaisedBrush}" BorderBrush="{StaticResource ThemeBorderBrush}">
+                      <Path Margin="0,0,10,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Data="M 0 0 L 4 4 L 8 0" Stroke="{StaticResource ThemeMutedTextBrush}" StrokeThickness="1.5" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="ToggleChrome" Property="BorderBrush" Value="{StaticResource ThemeAccentBrush}" />
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <ContentPresenter Margin="9,0,26,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" />
+              <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False" Placement="Bottom">
+                <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                        Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                  <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" VerticalScrollBarVisibility="Auto">
+                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                  </ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <!-- Shared card look for the Dashboard, Event Timeline and Settings tabs. -->
     <Style x:Key="Card" TargetType="Border">
       <Setter Property="Background" Value="#111E2C" />

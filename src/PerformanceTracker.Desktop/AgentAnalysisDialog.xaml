@@ -1,0 +1,42 @@
+<Window x:Class="PerformanceTracker.Desktop.AgentAnalysisDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Send to an agent" Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        Background="{StaticResource ThemePanelBrush}" Foreground="{StaticResource ThemeTextBrush}"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner" Closing="WindowClosing">
+  <StackPanel Margin="20" KeyboardNavigation.TabNavigation="Cycle">
+    <TextBlock Style="{StaticResource CardTitle}" Text="Send to an agent" />
+    <TextBlock Margin="0,4,0,12" Foreground="{StaticResource ThemeMutedTextBrush}"
+               Text="Start a T3 Code thread to analyze your local performance logs." TextWrapping="Wrap" />
+
+    <StackPanel x:Name="Form">
+      <Label Content="_Agent" Target="{Binding ElementName=Agent}" Padding="0,0,0,4"
+             Foreground="{StaticResource ThemeTextBrush}" />
+      <ComboBox x:Name="Agent" Style="{StaticResource DarkComboBox}" DisplayMemberPath="Name" />
+
+      <Label Content="_Time range" Target="{Binding ElementName=Range}" Padding="0,0,0,4" Margin="0,12,0,0"
+             Foreground="{StaticResource ThemeTextBrush}" />
+      <ComboBox x:Name="Range" Style="{StaticResource DarkComboBox}" DisplayMemberPath="Label" />
+      <TextBlock x:Name="EventRange" Margin="0,4,0,0" Foreground="{StaticResource ThemeMutedTextBrush}"
+                 TextWrapping="Wrap" Visibility="Collapsed" />
+
+      <Label Content="_Question (optional)" Target="{Binding ElementName=Question}" Padding="0,0,0,4" Margin="0,12,0,0"
+             Foreground="{StaticResource ThemeTextBrush}" />
+      <TextBox x:Name="Question" MinHeight="82" MaxHeight="110" MaxLength="8000"
+               AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" />
+    </StackPanel>
+
+    <ProgressBar x:Name="Progress" Margin="0,12,0,0" Height="4" IsIndeterminate="True"
+                 Foreground="{StaticResource ThemeAccentBrush}" Background="{StaticResource ThemeRaisedBrush}"
+                 Visibility="Collapsed" />
+    <ScrollViewer x:Name="StatusArea" Margin="0,10,0,0" MaxHeight="115" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+      <TextBlock x:Name="Status" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+    </ScrollViewer>
+
+    <StackPanel Margin="0,16,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" />
+      <Button x:Name="SendButton" Margin="8,0,0,0" Content="Send" IsDefault="True" Click="SendClick" />
+      <Button x:Name="OpenButton" Margin="8,0,0,0" Content="Open T3 Code" Visibility="Collapsed" Click="OpenClick" />
+    </StackPanel>
+  </StackPanel>
+</Window>

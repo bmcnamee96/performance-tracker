@@ -169,6 +169,7 @@
           </DockPanel>
           <TextBlock x:Name="LogsPath" Style="{StaticResource RowHint}" />
           <TextBlock x:Name="LogsStatus" Style="{StaticResource RowHint}" AutomationProperties.LiveSetting="Polite" />
+          <Button Margin="0,10,0,0" HorizontalAlignment="Left" Content="Send to an agent…" Click="SendToAgentClick" />
         </StackPanel>
       </Border>
     </Grid>

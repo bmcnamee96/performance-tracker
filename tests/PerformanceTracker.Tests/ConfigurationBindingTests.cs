@@ -8,6 +8,44 @@ namespace PerformanceTracker.Tests;
 public sealed class ConfigurationBindingTests
 {
     [Fact]
+    public void BindsTheShippedAnalysisAgentsOnce()
+    {
+        IConfiguration configuration = new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("tracker-appsettings.json")
+            .Build();
+
+        AgentLogSettings settings = configuration.GetSection("AgentLog").Get<AgentLogSettings>()!;
+
+        Assert.Null(settings.T3CliPath);
+        Assert.Equal(@"C:\Dev\performance-tracker", settings.T3Project);
+        Assert.Collection(settings.T3Agents,
+            opus =>
+            {
+                Assert.Equal("Claude Opus 5.5", opus.Name);
+                Assert.Equal("claudeAgent", opus.Provider);
+                Assert.Equal("claude-opus-5-5", opus.Model);
+                Assert.Equal("high", Assert.Single(opus.Options).Value);
+                Assert.True(opus.Options.ContainsKey("effort"));
+            },
+            sonnet =>
+            {
+                Assert.Equal("Claude Sonnet 5.5", sonnet.Name);
+                Assert.Equal("claudeAgent", sonnet.Provider);
+                Assert.Equal("claude-sonnet-5-5", sonnet.Model);
+                Assert.Empty(sonnet.Options);
+            },
+            codex =>
+            {
+                Assert.Equal("Codex Sol", codex.Name);
+                Assert.Equal("codex", codex.Provider);
+                Assert.Equal("gpt-6.2-sol", codex.Model);
+                Assert.Equal("high", Assert.Single(codex.Options).Value);
+                Assert.True(codex.Options.ContainsKey("reasoningEffort"));
+            });
+    }
+
+    [Fact]
     public void BindsCollectorAndRetentionSettings()
     {
         const string json =

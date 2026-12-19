@@ -88,6 +88,11 @@ In **Settings → Logs for AI analysis**, open or copy the path to the local JSO
 the generated `README.md` in that folder for the field reference and analysis recipes. The export keeps
 minute rollups, slowdown episodes, and app diagnostics for 30 days by default.
 
+Choose **Send to an agent…** to start a T3 Code analysis thread with your choice of agent, time range,
+and question. In **Event Timeline**, **Ask an agent about this** fills in the slowdown and includes
+15 minutes of context on either side. The thread gets a prompt pointing to your local files and
+asking for read-only analysis.
+
 See [docs/configuration.md](docs/configuration.md) for configuration and secret-handling guidance.
 
 ## Initial Roadmap

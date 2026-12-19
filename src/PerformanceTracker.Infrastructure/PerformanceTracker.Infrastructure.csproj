@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PerformanceTracker.Core\PerformanceTracker.Core.csproj" />
+    <InternalsVisibleTo Include="PerformanceTracker.Tests" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.Management" />

@@ -117,6 +117,8 @@
                               </DataTemplate>
                             </ItemsControl.ItemTemplate>
                           </ItemsControl>
+                          <Button Margin="0,8,0,0" HorizontalAlignment="Left" Style="{StaticResource LinkButton}"
+                                  Content="Ask an agent about this" Click="AskAgentClick" />
                         </StackPanel>
                         <StackPanel Grid.Column="2" Margin="14,0,0,0" HorizontalAlignment="Right">
                           <TextBlock HorizontalAlignment="Right" FontWeight="SemiBold" Foreground="#E6EEF5" Text="{Binding Time}" />

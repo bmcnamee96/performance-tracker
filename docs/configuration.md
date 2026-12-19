@@ -37,6 +37,13 @@ Create `src/PerformanceTracker.Desktop/appsettings.Development.json` only on you
 - `PERFORMANCE_TRACKER_DATABASE` can override the SQLite file path. The export goes into the `logs` folder alongside that file, and its generated `README.md` describes the schema and retention windows.
 - Restart the app after changing these settings.
 
+### T3 Code analysis
+
+- `AgentLog.T3Project` is the project path or ID passed to T3 Code. The default is `C:\Dev\performance-tracker`.
+- `AgentLog.T3CliPath` can set the full path to the CLI. When empty, the app looks at `T3CODE_CLI_PATH`, then uses `%USERPROFILE%\.t3\bin\t3.cmd`. Open T3 Code once to set up its CLI.
+- `AgentLog.T3Agents` lists the selectable agents. Each entry has `Name`, `Provider` (the T3 provider instance ID), `Model`, and optional `Options` with model-specific keys and values. The built-in **Project default** uses the project's configured model. Edit the array in `appsettings.json` to replace the available agents. Entries in `appsettings.Development.json` merge with the main file by index.
+- Sending starts a thread with paths, timestamps, and the question. The selected agent reads the files it needs for the analysis.
+
 ## Local Schema Evolution
 
 - The SQLite repository now applies additive column migrations on startup for new telemetry fields instead of requiring you to delete an existing local database.

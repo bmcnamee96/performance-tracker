@@ -18,6 +18,7 @@ public partial class SettingsView : UserControl
 {
     private readonly UserSettingsStore _settings;
     private readonly AlertService _alerts;
+    private readonly AgentAnalysisDialogService _analysis;
     private readonly string _dataFolder;
     private readonly string _logsFolder;
     private bool _loading = true;
@@ -26,12 +27,14 @@ public partial class SettingsView : UserControl
         UserSettingsStore settings,
         AlertService alerts,
         AgentLogWriter agentLog,
+        AgentAnalysisDialogService analysis,
         IOptions<CollectorSettings> collector,
         IOptions<RetentionSettings> retention)
     {
         InitializeComponent();
         _settings = settings;
         _alerts = alerts;
+        _analysis = analysis;
         _logsFolder = agentLog.DirectoryPath;
         _dataFolder = Path.GetDirectoryName(_logsFolder)!;
         LogsPath.Text = _logsFolder;
@@ -120,7 +123,12 @@ public partial class SettingsView : UserControl
 
         try
         {
-            _settings.Save(new(MemoryAlert.IsChecked == true, GrowthAlert.IsChecked == true, (int)Math.Round(Threshold.Value)));
+            _settings.Save(_settings.Current with
+            {
+                Memory = MemoryAlert.IsChecked == true,
+                Growth = GrowthAlert.IsChecked == true,
+                Threshold = (int)Math.Round(Threshold.Value)
+            });
             AlertStatus.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -189,6 +197,14 @@ public partial class SettingsView : UserControl
         catch (ExternalException)
         {
             LogsStatus.Text = "The clipboard is busy. Try again.";
+        }
+    }
+
+    private void SendToAgentClick(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is { } owner)
+        {
+            _analysis.Show(owner);
         }
     }
 

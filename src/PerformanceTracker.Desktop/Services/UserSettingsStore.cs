@@ -3,7 +3,10 @@ using System.Text.Json;
 
 namespace PerformanceTracker.Desktop.Services;
 
-public sealed record AlertSettings(bool Memory = true, bool Growth = true, int Threshold = 90);
+public sealed record AlertSettings(bool Memory = true, bool Growth = true, int Threshold = 90)
+{
+    public string? LastAnalysisAgent { get; init; }
+}
 
 public sealed class UserSettingsStore
 {

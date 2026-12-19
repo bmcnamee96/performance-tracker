@@ -25,14 +25,16 @@ public partial class TimelineView : UserControl
 
     private readonly SqliteSampleRepository _repository;
     private readonly MonitoringState _state;
+    private readonly AgentAnalysisDialogService _analysis;
     private readonly DispatcherTimer _timer;
     private bool _loading;
 
-    public TimelineView(SqliteSampleRepository repository, MonitoringState state)
+    public TimelineView(SqliteSampleRepository repository, MonitoringState state, AgentAnalysisDialogService analysis)
     {
         InitializeComponent();
         _repository = repository;
         _state = state;
+        _analysis = analysis;
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         _timer.Tick += async (_, _) => await LoadAsync();
         IsVisibleChanged += async (_, _) =>
@@ -56,6 +58,14 @@ public partial class TimelineView : UserControl
         if (IsLoaded)
         {
             await LoadAsync();
+        }
+    }
+
+    private void AskAgentClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TimelineEntry entry } && Window.GetWindow(this) is { } owner)
+        {
+            _analysis.Show(owner, entry.Event);
         }
     }
 
@@ -210,7 +220,8 @@ public partial class TimelineView : UserControl
                 EventSeverity.Critical => CriticalBrush,
                 EventSeverity.Warning => WarningBrush,
                 _ => InfoBrush
-            });
+            },
+            performanceEvent);
     }
 
     private static string FormatLength(TimeSpan length) => length switch
@@ -238,4 +249,5 @@ public sealed record TimelineBar(double Height, Brush Fill, string ToolTip, stri
 public sealed record TimelineDay(string Title, string Totals, IReadOnlyList<TimelineEntry> Items);
 
 /// <summary>One slowdown card.</summary>
-public sealed record TimelineEntry(string Title, string Cause, string Time, string Length, IReadOnlyList<string> Chips, Brush Brush);
+public sealed record TimelineEntry(
+    string Title, string Cause, string Time, string Length, IReadOnlyList<string> Chips, Brush Brush, PerformanceEvent Event);
