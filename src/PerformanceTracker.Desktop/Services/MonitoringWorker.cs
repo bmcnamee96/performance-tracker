@@ -5,6 +5,7 @@ using PerformanceTracker.Core.Configuration;
 using PerformanceTracker.Core.Interfaces;
 using PerformanceTracker.Core.Models;
 using PerformanceTracker.Core.Services;
+using PerformanceTracker.Infrastructure.Logging;
 
 namespace PerformanceTracker.Desktop.Services;
 
@@ -19,7 +20,10 @@ public sealed partial class MonitoringWorker : BackgroundService
     private readonly ILogger<MonitoringWorker> _logger;
     private readonly CollectorSettings _collectorSettings;
     private readonly Queue<MetricSample> _recentSamples = new();
+    private readonly AgentLogWriter _agentLog;
+    private readonly MinuteRollup? _minuteRollup;
     private PerformanceEvent? _episode;
+    private DateTimeOffset _lastDetectionUtc;
     private long _episodeId;
 
     public MonitoringWorker(
@@ -30,7 +34,8 @@ public sealed partial class MonitoringWorker : BackgroundService
         MonitoringState monitoringState,
         ProcessOverviewService processOverview,
         IOptions<CollectorSettings> collectorSettings,
-        ILogger<MonitoringWorker> logger)
+        ILogger<MonitoringWorker> logger,
+        AgentLogWriter agentLog)
     {
         _metricCollector = metricCollector;
         _eventDetector = eventDetector;
@@ -40,6 +45,8 @@ public sealed partial class MonitoringWorker : BackgroundService
         _monitoringState = monitoringState;
         _collectorSettings = collectorSettings.Value;
         _logger = logger;
+        _agentLog = agentLog;
+        _minuteRollup = agentLog.IncludeMinuteRollups ? new MinuteRollup() : null;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -48,26 +55,36 @@ public sealed partial class MonitoringWorker : BackgroundService
 
         using PeriodicTimer timer = new(TimeSpan.FromSeconds(Math.Max(1, _collectorSettings.SampleIntervalSeconds)));
 
-        while (!stoppingToken.IsCancellationRequested)
+        try
         {
-            try
+            while (!stoppingToken.IsCancellationRequested)
             {
-                await CaptureAsync(stoppingToken);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                // One bad reading (database busy, a counter failing) must never stop monitoring for good.
-                LogCaptureFailed(_logger, exception);
-            }
+                try
+                {
+                    await CaptureAsync(stoppingToken);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    // One bad reading (database busy, a counter failing) must never stop monitoring for good.
+                    CloseExpiredEpisode(DateTimeOffset.UtcNow);
+                    LogCaptureFailed(_logger, exception);
+                }
 
-            try
-            {
                 await timer.WaitForNextTickAsync(stoppingToken);
             }
-            catch (OperationCanceledException)
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Shutting down.
+        }
+        finally
+        {
+            if (_minuteRollup?.Flush() is { } partialMinute)
             {
-                break;
+                _agentLog.Write(partialMinute);
             }
+
+            CloseEpisode();
         }
     }
 
@@ -75,12 +92,21 @@ public sealed partial class MonitoringWorker : BackgroundService
     {
         MetricSample sample = await _metricCollector.CollectAsync(cancellationToken);
         string? foregroundApp = _foregroundAppTracker.GetForegroundProcessName();
+        if (_minuteRollup?.Add(sample, foregroundApp) is { } completedMinute)
+        {
+            _agentLog.Write(completedMinute);
+        }
 
         _recentSamples.Enqueue(sample);
         TrimWindow(sample.TimestampUtc);
 
         IReadOnlyList<PerformanceEvent> detectedEvents = _eventDetector.Evaluate(_recentSamples.ToArray(), foregroundApp);
         PerformanceEvent? latestDetectedEvent = detectedEvents.Count > 0 ? detectedEvents[^1] : null;
+        CloseExpiredEpisode(sample.TimestampUtc);
+        if (latestDetectedEvent is not null)
+        {
+            _lastDetectionUtc = sample.TimestampUtc;
+        }
 
         string? contributor = null;
         try
@@ -121,14 +147,37 @@ public sealed partial class MonitoringWorker : BackgroundService
         // One saved row per slowdown, extended in place while it continues.
         if (_episode is not null && EventMerging.TryMerge(_episode, detected) is { } merged)
         {
-            _episode = merged;
             await _sampleRepository.UpdatePerformanceEventAsync(_episodeId, merged, cancellationToken);
+            _episode = merged;
         }
         else
         {
-            _episode = detected;
+            CloseEpisode();
             _episodeId = await _sampleRepository.SavePerformanceEventAsync(detected, cancellationToken);
+            _episode = detected;
+            if (_agentLog.Enabled)
+            {
+                _agentLog.Write(SlowdownLogRecord.FromEpisode("start", _episodeId, detected));
+            }
         }
+    }
+
+    private void CloseExpiredEpisode(DateTimeOffset timestamp)
+    {
+        if (_episode is not null && timestamp - _lastDetectionUtc > TimeSpan.FromSeconds(Math.Max(0, _collectorSettings.EventCooldownSeconds)))
+        {
+            CloseEpisode();
+        }
+    }
+
+    private void CloseEpisode()
+    {
+        if (_episode is not null && _agentLog.Enabled)
+        {
+            _agentLog.Write(SlowdownLogRecord.FromEpisode("end", _episodeId, _episode));
+        }
+
+        _episode = null;
     }
 
     private void TrimWindow(DateTimeOffset latestTimestamp)

@@ -29,6 +29,14 @@ Create `src/PerformanceTracker.Desktop/appsettings.Development.json` only on you
 - `Collector.CapturePerProcessGpuMetrics` and `Collector.CaptureNetworkLatencyMetrics` default to `false` because they may require more expensive collection paths on some systems.
 - Additional collector thresholds for GPU load, disk queue/response time, network latency, FPS, and frame/input/render latency are safe tracked defaults only. Tune them locally if your machine needs different alert thresholds.
 
+## Logs for AI analysis
+
+- `AgentLog.Enabled` defaults to `true` and controls the local JSONL export.
+- `AgentLog.IncludeMinuteRollups` defaults to `true`. Set it to `false` to keep exporting sessions, episodes, and app messages without the minute readings.
+- `AgentLog.RetentionDays` defaults to `30`. The app removes daily files whose local dates are older than that window on startup and during daily cleanup.
+- `PERFORMANCE_TRACKER_DATABASE` can override the SQLite file path. The export goes into the `logs` folder alongside that file, and its generated `README.md` describes the schema and retention windows.
+- Restart the app after changing these settings.
+
 ## Local Schema Evolution
 
 - The SQLite repository now applies additive column migrations on startup for new telemetry fields instead of requiring you to delete an existing local database.

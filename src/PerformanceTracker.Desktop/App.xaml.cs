@@ -7,6 +7,7 @@ using PerformanceTracker.Core.Configuration;
 using PerformanceTracker.Core.Interfaces;
 using PerformanceTracker.Core.Services;
 using PerformanceTracker.Desktop.Services;
+using PerformanceTracker.Infrastructure.Logging;
 using PerformanceTracker.Infrastructure.Services;
 using PerformanceTracker.Infrastructure.Storage;
 
@@ -34,11 +35,13 @@ public partial class App : System.Windows.Application
             {
                 logging.ClearProviders();
                 logging.AddDebug();
+                logging.AddFilter<AgentLoggerProvider>(category: null, LogLevel.Information);
             })
             .ConfigureServices((context, services) =>
             {
                 services.Configure<CollectorSettings>(context.Configuration.GetSection("Collector"));
                 services.Configure<RetentionSettings>(context.Configuration.GetSection("Retention"));
+                services.Configure<AgentLogSettings>(context.Configuration.GetSection("AgentLog"));
 
                 services.AddSingleton<IDiagnosisService, SimpleDiagnosisService>();
                 services.AddSingleton<IEventDetector>(serviceProvider =>
@@ -57,6 +60,12 @@ public partial class App : System.Windows.Application
                     return new SqliteSampleRepository(Environment.GetEnvironmentVariable("PERFORMANCE_TRACKER_DATABASE") ??
                         System.IO.Path.Combine(dataDirectory, "performance-tracker.db"));
                 });
+
+                services.AddSingleton(provider => new AgentLogWriter(
+                    provider.GetRequiredService<SqliteSampleRepository>().DatabasePath,
+                    provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<AgentLogSettings>>().Value,
+                    provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<RetentionSettings>>().Value));
+                services.AddSingleton<ILoggerProvider, AgentLoggerProvider>();
 
                 services.AddSingleton<ISampleRepository>(provider => provider.GetRequiredService<SqliteSampleRepository>());
                 services.AddSingleton<IProcessInventory, WindowsProcessInventory>();
@@ -79,6 +88,8 @@ public partial class App : System.Windows.Application
 
                 services.AddSingleton<MonitoringState>();
                 services.AddSingleton<TrayIconService>();
+                // Hosted services stop in reverse order so monitoring can close its episode first.
+                services.AddHostedService<AgentLogLifetime>();
                 services.AddHostedService<MonitoringWorker>();
                 services.AddHostedService<RetentionWorker>();
                 services.AddSingleton<MainWindow>();
@@ -109,16 +120,23 @@ public partial class App : System.Windows.Application
         await _host.Services.GetRequiredService<AppsView>().OfferResumeAsync(mainWindow);
     }
 
-    protected override async void OnExit(ExitEventArgs e)
+    protected override void OnExit(ExitEventArgs e)
     {
         _trayIconService?.Dispose();
 
-        if (_host is not null)
+        try
         {
-            await _host.StopAsync(TimeSpan.FromSeconds(5));
-            _host.Dispose();
+            // WPF exits when this callback returns. Give the host time to drain the log first.
+            _host?.StopAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
         }
-
-        base.OnExit(e);
+        catch (OperationCanceledException)
+        {
+            // The host exceeded the shutdown budget.
+        }
+        finally
+        {
+            _host?.Dispose();
+            base.OnExit(e);
+        }
     }
 }

@@ -40,6 +40,7 @@
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
 
       <!-- Notifications -->
@@ -155,6 +156,19 @@
             <TextBlock Grid.Row="4" Style="{StaticResource FactLabel}" Text="Space used" />
             <TextBlock x:Name="DataSize" Grid.Row="4" Grid.Column="1" Style="{StaticResource FactValue}" />
           </Grid>
+        </StackPanel>
+      </Border>
+      <Border Grid.Row="3" Grid.ColumnSpan="2" Margin="0,12,0,0" Style="{StaticResource Card}">
+        <StackPanel>
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Style="{StaticResource LinkButton}" Content="Open folder" Click="OpenLogsFolderClick" />
+              <Button Margin="12,0,0,0" Style="{StaticResource LinkButton}" Content="Copy path" Click="CopyLogsPathClick" />
+            </StackPanel>
+            <TextBlock Style="{StaticResource CardTitle}" Text="Logs for AI analysis" />
+          </DockPanel>
+          <TextBlock x:Name="LogsPath" Style="{StaticResource RowHint}" />
+          <TextBlock x:Name="LogsStatus" Style="{StaticResource RowHint}" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
       </Border>
     </Grid>

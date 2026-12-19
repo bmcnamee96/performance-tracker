@@ -83,6 +83,11 @@ Remove shortcuts later if needed:
 - Local databases, logs, and developer overrides are ignored by git.
 - Personal telemetry exports and screenshots should be sanitized before sharing publicly.
 
+In **Settings → Logs for AI analysis**, open or copy the path to the local JSONL export. The default is
+`%LOCALAPPDATA%\PerformanceTracker\logs`, next to the SQLite database. Point Claude Code or Codex at
+the generated `README.md` in that folder for the field reference and analysis recipes. The export keeps
+minute rollups, slowdown episodes, and app diagnostics for 30 days by default.
+
 See [docs/configuration.md](docs/configuration.md) for configuration and secret-handling guidance.
 
 ## Initial Roadmap

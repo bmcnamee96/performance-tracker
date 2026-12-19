@@ -1,12 +1,14 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security;
 using System.Windows;
 using Microsoft.Extensions.Options;
 using PerformanceTracker.Core.Configuration;
 using PerformanceTracker.Desktop.Services;
-using PerformanceTracker.Infrastructure.Storage;
+using PerformanceTracker.Infrastructure.Logging;
 using UserControl = System.Windows.Controls.UserControl;
 
 namespace PerformanceTracker.Desktop;
@@ -17,19 +19,23 @@ public partial class SettingsView : UserControl
     private readonly UserSettingsStore _settings;
     private readonly AlertService _alerts;
     private readonly string _dataFolder;
+    private readonly string _logsFolder;
     private bool _loading = true;
 
     public SettingsView(
         UserSettingsStore settings,
         AlertService alerts,
-        SqliteSampleRepository repository,
+        AgentLogWriter agentLog,
         IOptions<CollectorSettings> collector,
         IOptions<RetentionSettings> retention)
     {
         InitializeComponent();
         _settings = settings;
         _alerts = alerts;
-        _dataFolder = Path.GetDirectoryName(repository.DatabasePath) ?? AppContext.BaseDirectory;
+        _logsFolder = agentLog.DirectoryPath;
+        _dataFolder = Path.GetDirectoryName(_logsFolder)!;
+        LogsPath.Text = _logsFolder;
+        LogsStatus.Text = agentLog.Enabled ? string.Empty : "Log export is disabled.";
 
         MemoryAlert.IsChecked = settings.Current.Memory;
         GrowthAlert.IsChecked = settings.Current.Growth;
@@ -155,8 +161,41 @@ public partial class SettingsView : UserControl
 
     private void OpenDataFolderClick(object sender, RoutedEventArgs e)
     {
-        Directory.CreateDirectory(_dataFolder);
-        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_dataFolder}\"") { UseShellExecute = true });
+        OpenFolder(_dataFolder);
+    }
+
+    private void OpenLogsFolderClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            OpenFolder(_logsFolder);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            LogsStatus.Text = $"Couldn't open the logs folder. {exception.Message}";
+            return;
+        }
+
+        LogsStatus.Text = "Opened the logs folder.";
+    }
+
+    private void CopyLogsPathClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.Windows.Clipboard.SetText(_logsFolder);
+            LogsStatus.Text = "Path copied.";
+        }
+        catch (ExternalException)
+        {
+            LogsStatus.Text = "The clipboard is busy. Try again.";
+        }
+    }
+
+    private static void OpenFolder(string path)
+    {
+        Directory.CreateDirectory(path);
+        using Process? explorer = Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
     }
 
     private static string Days(int days) => days == 1

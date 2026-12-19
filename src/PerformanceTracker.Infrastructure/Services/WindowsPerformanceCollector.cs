@@ -150,16 +150,21 @@ public sealed class WindowsPerformanceCollector(IProcessInventory inventory) : I
         }
     }
 
+    /// <summary>Returns physical RAM in MiB when Windows reports it.</summary>
+    public static long? GetTotalPhysicalMemoryMb() =>
+        TryReadMemoryStatus(out MemoryStatusEx status) ? (long)(status.TotalPhys / 1024 / 1024) : null;
+
+    private static bool TryReadMemoryStatus(out MemoryStatusEx status)
+    {
+        status = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
+        return GlobalMemoryStatusEx(ref status) && status.TotalPhys > 0;
+    }
+
     private MemorySnapshot ReadMemoryUsage()
     {
         try
         {
-            MemoryStatusEx memoryStatus = new()
-            {
-                Length = (uint)Marshal.SizeOf<MemoryStatusEx>()
-            };
-
-            if (!GlobalMemoryStatusEx(ref memoryStatus) || memoryStatus.TotalPhys == 0)
+            if (!TryReadMemoryStatus(out MemoryStatusEx memoryStatus))
             {
                 return _lastMemorySnapshot;
             }
