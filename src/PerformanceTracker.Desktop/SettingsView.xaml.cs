@@ -42,6 +42,7 @@ public partial class SettingsView : UserControl
 
         MemoryAlert.IsChecked = settings.Current.Memory;
         GrowthAlert.IsChecked = settings.Current.Growth;
+        LowDiskAlert.IsChecked = settings.Current.LowDiskSpace;
         Threshold.Value = Math.Clamp(settings.Current.Threshold, (int)Threshold.Minimum, (int)Threshold.Maximum);
         UpdateThresholdRow();
 
@@ -55,6 +56,7 @@ public partial class SettingsView : UserControl
         EventRetention.Text = $"Kept {Days(r.EventRetentionDays)}";
         AppRetention.Text = $"Kept {Days(r.AppMemoryRetentionDays)}";
         SummaryRetention.Text = $"Kept {Days(r.DailySummaryRetentionDays)}";
+        DriveRetention.Text = $"Kept {Days(r.DriveSpaceRetentionDays)}";
         SampleRetention.Text = r.RawSampleRetentionHours % 24 == 0
             ? $"Kept {Days(r.RawSampleRetentionHours / 24)}"
             : $"Kept {r.RawSampleRetentionHours} hours";
@@ -127,6 +129,7 @@ public partial class SettingsView : UserControl
             {
                 Memory = MemoryAlert.IsChecked == true,
                 Growth = GrowthAlert.IsChecked == true,
+                LowDiskSpace = LowDiskAlert.IsChecked == true,
                 Threshold = (int)Math.Round(Threshold.Value)
             });
             AlertStatus.Visibility = Visibility.Collapsed;

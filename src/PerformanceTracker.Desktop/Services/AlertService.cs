@@ -10,8 +10,12 @@ public sealed class AlertService(
     MonitoringState monitoring,
     ProcessOverviewService overview,
     UserSettingsStore settings,
-    TrayIconService tray) : IDisposable
+    TrayIconService tray,
+    DriveSpaceWorker drives) : IDisposable
 {
+    /// <summary>The alert key that opens the Storage tab instead of an app.</summary>
+    public const string StorageKey = "storage:";
+
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly AlertRules _rules = new();
     private readonly Dictionary<string, AppMemoryGrowth> _pending = new(StringComparer.Ordinal);
@@ -33,6 +37,7 @@ public sealed class AlertService(
             System.Diagnostics.Debug.WriteLine(ex);
         }
         overview.GrowthDetected += GrowthDetected;
+        drives.Sampled += DrivesSampled;
         _timer.Tick += Check;
         _timer.Start();
     }
@@ -52,6 +57,24 @@ public sealed class AlertService(
 
     private void GrowthDetected(object? sender, AppMemoryGrowth growth) =>
         _ = _timer.Dispatcher.BeginInvoke(() => _pending[growth.Latest.Key] = growth);
+
+    private void DrivesSampled(object? sender, IReadOnlyList<DriveSpaceSample> samples) =>
+        _ = _timer.Dispatcher.BeginInvoke(() =>
+        {
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            bool quiet = now < _pausedUntil || IsQuiet();
+            foreach (DriveSpaceSample sample in samples)
+            {
+                StorageHealth health = StorageAnalysis.Classify(sample);
+                if (settings.Current.LowDiskSpace && _rules.LowSpace(now, sample.Drive, health, quiet))
+                {
+                    string state = health == StorageHealth.Critical ? "almost full" : "running low on space";
+                    Notify($"Drive {sample.Drive} is {state}",
+                        $"{StorageAnalysis.FormatBytes(sample.FreeBytes)} free of {StorageAnalysis.FormatBytes(sample.TotalBytes)}. " +
+                        "Open Storage to see what's using it.", StorageKey);
+                }
+            }
+        });
 
     private async void Check(object? sender, EventArgs e)
     {
@@ -144,6 +167,7 @@ public sealed class AlertService(
     {
         _timer.Stop();
         overview.GrowthDetected -= GrowthDetected;
+        drives.Sampled -= DrivesSampled;
         if (_toastAvailable)
         {
             ToastNotificationManagerCompat.OnActivated -= Activated;

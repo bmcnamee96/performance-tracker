@@ -97,6 +97,8 @@
 
       <TabItem x:Name="AgentsTab" Header="Agents" />
 
+      <TabItem x:Name="StorageTab" Header="Storage" />
+
       <TabItem x:Name="StartupTab" Header="Startup Apps" />
 
       <TabItem x:Name="TimelineTab" Header="Event Timeline" />

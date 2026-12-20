@@ -90,6 +90,10 @@ public partial class App : System.Windows.Application
                 services.AddSingleton<StartupAppsView>();
                 services.AddSingleton(_ => new T3AgentReader(T3AgentReader.DefaultDatabasePath));
                 services.AddSingleton<AgentsView>();
+                services.AddSingleton(provider => new StorageScanner(StorageRoots.FromEnvironment(
+                    System.IO.Path.GetDirectoryName(provider.GetRequiredService<SqliteSampleRepository>().DatabasePath)!)));
+                services.AddSingleton<DriveSpaceWorker>();
+                services.AddSingleton<StorageView>();
                 services.AddSingleton<UserSettingsStore>();
                 services.AddSingleton<AlertService>();
                 services.AddSingleton<TimelineView>();
@@ -101,6 +105,7 @@ public partial class App : System.Windows.Application
                 services.AddHostedService<AgentLogLifetime>();
                 services.AddHostedService<MonitoringWorker>();
                 services.AddHostedService<RetentionWorker>();
+                services.AddHostedService(provider => provider.GetRequiredService<DriveSpaceWorker>());
                 services.AddSingleton<MainWindow>();
             })
             .Build();
