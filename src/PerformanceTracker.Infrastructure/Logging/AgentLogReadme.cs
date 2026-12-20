@@ -109,6 +109,7 @@ internal static class AgentLogReadme
         | `performance_events` | One row per slowdown episode, with the original trigger columns | `eventRetentionDays` | {{retention.EventRetentionDays}} days |
         | `app_memory_samples` | Per-app process count, memory, and CPU observations by minute | `appMemoryRetentionDays` | {{retention.AppMemoryRetentionDays}} days |
         | `daily_summaries` | Local-day sample counts and CPU, memory, and disk aggregates folded from pruned samples | `dailySummaryRetentionDays` | {{retention.DailySummaryRetentionDays}} days |
+        | `drive_space_samples` | Total and free bytes per fixed drive, every 10 minutes while the app runs | `driveSpaceRetentionDays` | {{retention.DriveSpaceRetentionDays}} days |
         | `perf-*.jsonl` | This export | `agentLogRetentionDays` | {{retention.AgentLogRetentionDays}} days |
 
         JSONL cleanup checks the date in each filename on startup and once per local day, allowing for the

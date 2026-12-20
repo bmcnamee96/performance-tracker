@@ -9,4 +9,6 @@ public sealed class RetentionSettings
     public int EventRetentionDays { get; set; } = 90;
 
     public int DailySummaryRetentionDays { get; set; } = 365;
+
+    public int DriveSpaceRetentionDays { get; set; } = 90;
 }

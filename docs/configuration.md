@@ -29,6 +29,13 @@ Create `src/PerformanceTracker.Desktop/appsettings.Development.json` only on you
 - `Collector.CapturePerProcessGpuMetrics` and `Collector.CaptureNetworkLatencyMetrics` default to `false` because they may require more expensive collection paths on some systems.
 - Additional collector thresholds for GPU load, disk queue/response time, network latency, FPS, and frame/input/render latency are safe tracked defaults only. Tune them locally if your machine needs different alert thresholds.
 
+## Storage
+
+- The **Storage** tab records total and free space for each fixed drive every 10 minutes while the app runs, and shows how fast each drive is filling up.
+- `Retention.DriveSpaceRetentionDays` defaults to `90`. Older drive readings are deleted each time a new one is stored.
+- **Scan folders** measures caches, temporary files, your user folders and the biggest folders in your user profile. It only reads; the only thing it can delete is the Recycle Bin, and only after you confirm.
+- A drive counts as running low below 20 GB free (or 10% free on drives with less than 1 TB), and almost full below 5 GB (or 5% free on drives with less than 1 TB). The low-space notification can be turned off in **Settings → Notifications**.
+
 ## Logs for AI analysis
 
 - `AgentLog.Enabled` defaults to `true` and controls the local JSONL export.

@@ -16,7 +16,7 @@ public partial class MainWindow : Window
 
     public MainWindow(
         MonitoringState monitoringState,
-        DashboardView dashboardView, AppsView appsView, AgentsView agentsView, StartupAppsView startupAppsView,
+        DashboardView dashboardView, AppsView appsView, AgentsView agentsView, StorageView storageView, StartupAppsView startupAppsView,
         TimelineView timelineView, SettingsView settingsView)
     {
         InitializeComponent();
@@ -25,6 +25,7 @@ public partial class MainWindow : Window
         dashboardView.ShowTimelineRequested += (_, _) => TimelineTab.IsSelected = true;
         AppsTab.Content = appsView;
         AgentsTab.Content = agentsView;
+        StorageTab.Content = storageView;
         StartupTab.Content = startupAppsView;
         TimelineTab.Content = timelineView;
         SettingsTab.Content = settingsView;
@@ -64,6 +65,12 @@ public partial class MainWindow : Window
     public void ShowAppFromAlert(string? key)
     {
         ShowFromTray();
+        if (key == AlertService.StorageKey)
+        {
+            StorageTab.IsSelected = true;
+            return;
+        }
+
         ShowApp(key);
     }
 

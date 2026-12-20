@@ -79,6 +79,15 @@
             </StackPanel>
           </CheckBox>
 
+          <Border Style="{StaticResource Divider}" />
+
+          <CheckBox x:Name="LowDiskAlert" Style="{StaticResource ToggleSwitch}" Click="AlertChanged" AutomationProperties.Name="Notify me when a drive is running out of space">
+            <StackPanel>
+              <TextBlock Style="{StaticResource RowTitle}" Text="A drive is running out of space" />
+              <TextBlock Style="{StaticResource RowHint}" Text="Tell me when a drive drops below 20 GB free (or 10% on smaller drives), and again if it gets close to full." />
+            </StackPanel>
+          </CheckBox>
+
           <TextBlock x:Name="AlertStatus" Margin="0,10,0,0" Foreground="#8EA3B8" TextWrapping="Wrap" Visibility="Collapsed" />
         </StackPanel>
       </Border>
@@ -144,6 +153,7 @@
               <RowDefinition Height="Auto" />
               <RowDefinition Height="Auto" />
               <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <TextBlock Style="{StaticResource FactLabel}" Text="Slowdown history" />
             <TextBlock x:Name="EventRetention" Grid.Column="1" Style="{StaticResource FactValue}" />
@@ -153,8 +163,10 @@
             <TextBlock x:Name="SampleRetention" Grid.Row="2" Grid.Column="1" Style="{StaticResource FactValue}" />
             <TextBlock Grid.Row="3" Style="{StaticResource FactLabel}" Text="Daily averages" />
             <TextBlock x:Name="SummaryRetention" Grid.Row="3" Grid.Column="1" Style="{StaticResource FactValue}" />
-            <TextBlock Grid.Row="4" Style="{StaticResource FactLabel}" Text="Space used" />
-            <TextBlock x:Name="DataSize" Grid.Row="4" Grid.Column="1" Style="{StaticResource FactValue}" />
+            <TextBlock Grid.Row="4" Style="{StaticResource FactLabel}" Text="Drive space history" />
+            <TextBlock x:Name="DriveRetention" Grid.Row="4" Grid.Column="1" Style="{StaticResource FactValue}" />
+            <TextBlock Grid.Row="5" Style="{StaticResource FactLabel}" Text="Space used" />
+            <TextBlock x:Name="DataSize" Grid.Row="5" Grid.Column="1" Style="{StaticResource FactValue}" />
           </Grid>
         </StackPanel>
       </Border>

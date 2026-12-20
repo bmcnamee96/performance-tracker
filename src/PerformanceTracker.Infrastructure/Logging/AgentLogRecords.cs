@@ -34,14 +34,16 @@ public sealed record AgentLogRetention(
     int EventRetentionDays,
     int AppMemoryRetentionDays,
     int DailySummaryRetentionDays,
-    int AgentLogRetentionDays)
+    int AgentLogRetentionDays,
+    int DriveSpaceRetentionDays)
 {
     public static AgentLogRetention FromSettings(RetentionSettings retention, AgentLogSettings agentLog) => new(
         Math.Max(1, retention.RawSampleRetentionHours),
         Math.Max(1, retention.EventRetentionDays),
         Math.Max(1, retention.AppMemoryRetentionDays),
         Math.Max(1, retention.DailySummaryRetentionDays),
-        Math.Max(1, agentLog.RetentionDays));
+        Math.Max(1, agentLog.RetentionDays),
+        Math.Max(1, retention.DriveSpaceRetentionDays));
 }
 
 public sealed record SlowdownLogRecord(
